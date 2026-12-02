@@ -164,6 +164,7 @@ button:focus-visible{outline:2px solid var(--green-ink);outline-offset:2px}
           <dt>Largo × ancho × alto</dt><dd id="specDims">—</dd>
           <dt>Volumen interior aprox.</dt><dd id="specVol">—</dd>
           <dt>Planta en europalés</dt><dd id="specPal">—</dd>
+          <dt>Alto plegada</dt><dd id="specFold">—</dd>
           <dt>Ref. de la unidad</dt><dd id="specId">—</dd>
         </dl>
         <div class="note" id="specNote">—</div>
@@ -176,6 +177,10 @@ button:focus-visible{outline:2px solid var(--green-ink);outline-offset:2px}
         <button class="btn primary" id="btnDoors" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h7v17M13 4h7v17h-7"/><path d="M9 12h.01M15 12h.01"/></svg>
           <span id="btnDoorsTxt">Abrir puertas</span>
+        </button>
+        <button class="btn" id="btnFold" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M4 20h16"/><path d="M12 7v4m0 0-3-2.5M12 11l3-2.5M12 17v-4m0 0-3 2.5M12 13l3 2.5"/></svg>
+          <span id="btnFoldTxt">Plegar</span>
         </button>
         <button class="btn" id="btnStack">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="3" width="14" height="5" rx="1"/><rect x="5" y="10" width="14" height="5" rx="1"/><rect x="5" y="17" width="14" height="4" rx="1"/></svg>
@@ -328,6 +333,7 @@ const INSET = 0.014; // retranqueo del marco respecto a las esquineras
 const PIN = 0.045;   // retranqueo de los paneles
 const PW = 0.22, PBOT = 0.035, PH = 0.10, PTOP = PBOT + PH; // huecos carretilla
 const GAP = 0.06;
+const HF = 0.62;     // altura de la unidad plegada (igual para S, M y L)
 const OPEN_ANGLE = THREE.MathUtils.degToRad(108);
 
 const SIZES = {
@@ -493,13 +499,27 @@ function buildUnit(sz, primary) {
   };
 
   const xo = L / 2 - INSET - F / 2, zo = W / 2 - INSET - F / 2, yt = H - INSET - F / 2;
+  // Piezas articuladas para el plegado: cada pared gira sobre su bisagra inferior, el techo baja
+  const parts = {};
+  const part = (name, hx, hy, hz) => {
+    const piv = new THREE.Group(); piv.position.set(hx, hy, hz); g.add(piv);
+    const c = new THREE.Group(); c.position.set(-hx, -hy, -hz); piv.add(c);
+    parts[name] = { piv, hinge: new THREE.Vector3(hx, hy, hz) }; return c;
+  };
+  const gTop = part('top', 0, 0, 0);
+  const gSideP = part('sideP', 0, HB, W / 2 - PIN), gSideN = part('sideN', 0, HB, -(W / 2 - PIN));
+  const gBack = part('back', -(L / 2 - PIN), HB, 0), gFront = part('front', L / 2 - INSET - 0.05, HB, 0);
+  const posts = [];
 
   // 1 · Marco perimetral biselado
   for (const s of [-1, 1]) {
-    add(rb(L - 2 * C + 0.04, F, F, 0.016), M.frame, 0, yt, s * zo);
-    add(rb(F, F, W - 2 * C + 0.04, 0.016), M.frame, s * xo, yt, 0);
+    add(rb(L - 2 * C + 0.04, F, F, 0.016), M.frame, 0, yt, s * zo, gTop);
+    add(rb(F, F, W - 2 * C + 0.04, 0.016), M.frame, s * xo, yt, 0, gTop);
     add(rb(F, HB, W - 2 * C + 0.04, 0.014), M.frame, s * xo, HB / 2, 0);
-    for (const t of [-1, 1]) add(rb(F, H - 2 * C + 0.04, F, 0.016), M.frame, s * xo, H / 2, t * zo);
+    for (const t of [-1, 1]) {
+      const p = add(rb(F, H - 2 * C + 0.04, F, 0.016), M.frame, s * xo, H / 2, t * zo);
+      p.userData.len = H - 2 * C + 0.04; posts.push(p); // postes telescópicos
+    }
   }
 
   // 6 · Base con huecos pasantes para la horquilla
@@ -522,10 +542,11 @@ function buildUnit(sz, primary) {
   // 2 · Esquineras con ranuras tipo ISO
   for (const sx of [-1, 1]) for (const top of [false, true]) for (const sz2 of [-1, 1]) {
     const cx = sx * (L / 2 - C / 2), cy = top ? H - C / 2 : C / 2, cz = sz2 * (W / 2 - C / 2);
-    add(rb(C, C, C, 0.03), M.corner, cx, cy, cz);
-    addSocket(g, cx + sx * C / 2, cy, cz, 'x', sx);
-    addSocket(g, cx, cy, cz + sz2 * C / 2, 'z', sz2);
-    if (top) addSocket(g, cx, H, cz, 'y', 1);
+    const gc = top ? gTop : g;
+    add(rb(C, C, C, 0.03), M.corner, cx, cy, cz, gc);
+    addSocket(gc, cx + sx * C / 2, cy, cz, 'x', sx);
+    addSocket(gc, cx, cy, cz + sz2 * C / 2, 'z', sz2);
+    if (top) addSocket(gc, cx, H, cz, 'y', 1);
   }
 
   // 3 · Paneles nervados (laterales, fondo y techo)
@@ -537,32 +558,32 @@ function buildUnit(sz, primary) {
   const qw = 0.22, qh = 0.11, qx = L / 2 - INSET - F - 0.07 - qw / 2, qy = H - INSET - F - 0.1 - qh / 2;
 
   for (const s of [-1, 1]) {
-    const zf = s * (W / 2 - PIN);
-    add(new THREE.BoxGeometry(L - 2 * INSET - F, ph, 0.02), M.panel, 0, pyc, zf - s * 0.01);
+    const zf = s * (W / 2 - PIN), gs = s > 0 ? gSideP : gSideN;
+    add(new THREE.BoxGeometry(L - 2 * INSET - F, ph, 0.02), M.panel, 0, pyc, zf - s * 0.01, gs);
     const ex = [{ x: [lx - lw / 2 - 0.03, lx + lw / 2 + 0.03], y: [ly - lh / 2 - 0.035, ly + lh / 2 + 0.035] }];
     if (s < 0) ex.push({ x: [qx - qw / 2 - 0.03, qx + qw / 2 + 0.03], y: [qy - qh / 2 - 0.035, qy + qh / 2 + 0.035] });
     for (const y of ribY) {
       const cuts = ex.filter(e => y > e.y[0] && y < e.y[1]).map(e => e.x);
       for (const [a, b] of subtract(ribXa, ribXb, cuts)) if (b - a > 0.08)
-        add(rb(b - a, 0.035, 0.022, 0.008), M.rib, (a + b) / 2, y, zf + s * 0.007);
+        add(rb(b - a, 0.035, 0.022, 0.008), M.rib, (a + b) / 2, y, zf + s * 0.007, gs);
     }
     // Logotipo lateral
-    const logo = add(new THREE.PlaneGeometry(lw, lh), logoMat, lx, ly, zf + s * 0.021, g, false);
+    const logo = add(new THREE.PlaneGeometry(lw, lh), logoMat, lx, ly, zf + s * 0.021, gs, false);
     if (s < 0) logo.rotation.y = Math.PI;
     // 7 · Franjas diagonales en el extremo trasero
     const xb = -(L / 2 - INSET - F), k = Math.min(ph * 0.72, L * 0.45);
     for (const pts of [[[0.32, 0], [0.46, 0], [0, 0.776], [0, 0.54]], [[0.5, 0], [0.54, 0], [0, 0.911], [0, 0.844]]]) {
       const shp = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u * k, v * k)));
-      const st = add(new THREE.ShapeGeometry(shp), M.stripe, xb, HB + 0.015, zf + s * 0.02, g, false);
+      const st = add(new THREE.ShapeGeometry(shp), M.stripe, xb, HB + 0.015, zf + s * 0.02, gs, false);
     }
   }
   // Fondo
-  add(new THREE.BoxGeometry(0.02, ph, W - 2 * INSET - F), M.panel, -(L / 2 - PIN - 0.01), pyc, 0);
-  for (const y of ribY) { const len = W - 2 * (INSET + F + 0.05); add(rb(0.022, 0.035, len, 0.008), M.rib, -(L / 2 - PIN) - 0.007, y, 0); }
+  add(new THREE.BoxGeometry(0.02, ph, W - 2 * INSET - F), M.panel, -(L / 2 - PIN - 0.01), pyc, 0, gBack);
+  for (const y of ribY) { const len = W - 2 * (INSET + F + 0.05); add(rb(0.022, 0.035, len, 0.008), M.rib, -(L / 2 - PIN) - 0.007, y, 0, gBack); }
   // Techo con nervios longitudinales
-  add(new THREE.BoxGeometry(L - 2 * INSET - F, 0.02, W - 2 * INSET - F), M.panel, 0, H - PIN - 0.01, 0);
+  add(new THREE.BoxGeometry(L - 2 * INSET - F, 0.02, W - 2 * INSET - F), M.panel, 0, H - PIN - 0.01, 0, gTop);
   for (const z of rows(-(W / 2 - INSET - F - 0.08), W / 2 - INSET - F - 0.08, 0.2))
-    add(rb(ribXb - ribXa, 0.022, 0.035, 0.008), M.rib, 0, H - PIN + 0.007, z);
+    add(rb(ribXb - ribXa, 0.022, 0.035, 0.008), M.rib, 0, H - PIN + 0.007, z, gTop);
 
   // Interior visible (gris más oscuro)
   const ix0 = -(L / 2 - PIN - 0.022), ix1 = L / 2 - INSET - 0.065, iy0 = HB + 0.002, iy1 = H - PIN - 0.022, iz = W / 2 - PIN - 0.022;
@@ -578,7 +599,7 @@ function buildUnit(sz, primary) {
   for (const sign of [1, -1]) {
     const piv = new THREE.Group();
     piv.position.set(L / 2 - INSET + 0.012, HB + 0.003, sign * hingeZ);
-    g.add(piv);
+    gFront.add(piv);
     const zc = -sign, xs = -0.022; // xs = cara exterior de la hoja (coordenada local)
     add(new THREE.BoxGeometry(0.04, dh, dw), [M.panel, M.interior, M.panel, M.panel, M.panel, M.panel], xs - 0.02, dh / 2, zc * dw / 2, piv);
     // Marco de la hoja
@@ -618,11 +639,11 @@ function buildUnit(sz, primary) {
       const y = dh * f;
       add(new THREE.CylinderGeometry(0.017, 0.017, 0.11, 16), M.steel, 0, y, 0, piv);
       add(rb(0.01, 0.08, 0.13, 0.003), M.steel, xs + 0.005, y, zc * 0.075, piv);
-      add(rb(0.01, 0.08, 0.07, 0.003), M.steel, L / 2 - INSET + 0.005, HB + 0.003 + y, sign * (hingeZ + 0.045));
+      add(rb(0.01, 0.08, 0.07, 0.003), M.steel, L / 2 - INSET + 0.005, HB + 0.003 + y, sign * (hingeZ + 0.045), gFront);
     }
     // Cerraderos fijos en el marco
     const kz = sign * hingeZ + zc * (ba - 0.02), kx = L / 2 - INSET + 0.03;
-    add(rb(0.04, 0.06, 0.05, 0.006), M.steel, kx, H - INSET - F / 2, kz);
+    add(rb(0.04, 0.06, 0.05, 0.006), M.steel, kx, H - INSET - F / 2, kz, gTop);
     add(rb(0.04, 0.06, 0.05, 0.006), M.steel, kx, HB - 0.045, kz);
     doors.push({ piv, sign });
   }
@@ -631,8 +652,8 @@ function buildUnit(sz, primary) {
   const plateTex = plateTexture(sz.id);
   const plateMat = std({ map: plateTex, metalness: 0.1, roughness: 0.45 }); plateMat.userData.own = true;
   const zq = -(W / 2 - PIN);
-  add(rb(qw + 0.012, qh + 0.012, 0.008, 0.003), M.steel, qx, qy, zq - 0.024);
-  const plate = add(new THREE.PlaneGeometry(qw, qh), plateMat, qx, qy, zq - 0.0285, g, false);
+  add(rb(qw + 0.012, qh + 0.012, 0.008, 0.003), M.steel, qx, qy, zq - 0.024, gSideN);
+  const plate = add(new THREE.PlaneGeometry(qw, qh), plateMat, qx, qy, zq - 0.0285, gSideN, false);
   plate.rotation.y = Math.PI;
 
   const anchors = {
@@ -641,7 +662,32 @@ function buildUnit(sz, primary) {
     base:   { p: new THREE.Vector3(pc, PBOT + PH / 2, -W / 2 - 0.03), n: new THREE.Vector3(0, 0, -1) },
     doors:  { p: new THREE.Vector3(L / 2 + 0.06, HB + dh * 0.62, 0), n: new THREE.Vector3(1, 0, 0) },
   };
-  return { group: g, doors, lamp, anchors };
+  return { group: g, doors, lamp, anchors, parts, posts, interior: intBox, H, height: H };
+}
+
+/* ---------- Plegado ----------
+   t = 0 desplegada, t = 1 plegada. Orden: lateral +Z, lateral -Z, fondo y frente se abaten
+   hacia dentro (cada uno a su altura para apilarse sin chocar); después baja el techo
+   y los postes telescópicos se recogen. */
+function applyFold(u, t) {
+  const P = u.parts, d = u.H - HF;
+  const ph = (a, b) => ease(THREE.MathUtils.clamp((t - a) / (b - a), 0, 1));
+  const wall = (k, a, b, axis, ang, lift) => {
+    const e = ph(a, b); P[k].piv.rotation[axis] = ang * e; P[k].piv.position.y = P[k].hinge.y + lift * e;
+  };
+  wall('sideP', 0.0, 0.3, 'x', -Math.PI / 2, 0.022);
+  wall('sideN', 0.08, 0.38, 'x', Math.PI / 2, 0.067);
+  wall('back', 0.16, 0.46, 'z', -Math.PI / 2, 0.112);
+  wall('front', 0.24, 0.55, 'z', Math.PI / 2, 0.157);
+  const eT = ph(0.52, 1);
+  P.top.piv.position.y = -d * eT;
+  for (const p of u.posts) {
+    const len = p.userData.len - d * eT;
+    p.scale.y = len / p.userData.len; p.position.y = (C - 0.02) + len / 2;
+  }
+  u.interior.visible = t < 0.001;
+  if (u.lamp) u.lamp.visible = t < 0.001;
+  u.height = u.H - d * eT;
 }
 
 function addSocket(parent, x, y, z, axis, s) {
@@ -743,25 +789,27 @@ function buildTruck() {
   return g;
 }
 
-function truckPlan(sz) {
+function truckPlan(sz, folded = false) {
+  const UH = folded ? HF : sz.H;
   const opts = [];
   for (const rot of [false, true]) {
     const a = rot ? sz.W : sz.L, b = rot ? sz.L : sz.W; // a: a lo largo del remolque, b: a lo ancho
-    const nx = Math.floor((TR.L - 0.1) / (a + 0.03)), nz = Math.floor((TR.W + 0.001) / (b + 0.02)), ny = Math.floor((TR.H - 0.05) / sz.H);
+    const nx = Math.floor((TR.L - 0.1) / (a + 0.03)), nz = Math.floor((TR.W + 0.001) / (b + 0.02)), ny = Math.floor((TR.H - 0.05) / UH);
     opts.push({ rot, a, b, nx, nz, ny, n: nx * nz * ny });
   }
   return opts.sort((p, q) => q.n - p.n)[0];
 }
 
 // Fusiona una unidad (puertas cerradas) en una geometría por material para dibujarla con instancias
-function bakeUnit(sz) {
+function bakeUnit(sz, folded = false) {
   RB_SEG = 1; // versión ligera para muchas unidades
   const u = buildUnit(sz, false);
   RB_SEG = 2;
+  if (folded) applyFold(u, 1);
   u.group.updateMatrixWorld(true);
   const buckets = new Map();
   u.group.traverse(o => {
-    if (!o.isMesh || o.userData.skipBake) return;
+    if (!o.isMesh || o.userData.skipBake || !o.visible) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     geo.applyMatrix4(o.matrixWorld);
@@ -778,8 +826,9 @@ function bakeUnit(sz) {
 
 function startLoad() {
   clearLoad();
-  const sz = SIZES[state.size], plan = truckPlan(sz);
-  const parts = bakeUnit(sz);
+  const sz = SIZES[state.size], plan = truckPlan(sz, state.folded);
+  const UH = state.folded ? HF : sz.H;
+  const parts = bakeUnit(sz, state.folded);
   const meshes = parts.map(p => {
     const im = new THREE.InstancedMesh(p.geo, p.mat, plan.n);
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
@@ -790,7 +839,7 @@ function startLoad() {
   const stagger = THREE.MathUtils.clamp(6 / plan.n, 0.07, 0.6);
   let idx = 0;
   for (let i = 0; i < plan.nx; i++) for (let k = 0; k < plan.ny; k++) for (let j = 0; j < plan.nz; j++) {
-    const slot = new THREE.Vector3(TR.L - 0.05 - (i + 0.5) * (plan.a + 0.03), TR.deck + k * sz.H, (j - (plan.nz - 1) / 2) * (plan.b + 0.02));
+    const slot = new THREE.Vector3(TR.L - 0.05 - (i + 0.5) * (plan.a + 0.03), TR.deck + k * UH, (j - (plan.nz - 1) / 2) * (plan.b + 0.02));
     items.push({ slot, start: idx * stagger, dur: 0.9 + (slot.x - DOCK_X) / 8 });
     idx++;
   }
@@ -832,7 +881,7 @@ function updateLoad(dt) {
 }
 
 /* ---------- Estado ---------- */
-const state = { size: 'M', mode: 0, doorsOpen: false, doorT: 0, hotspots: true, active: null };
+const state = { size: 'M', mode: 0, doorsOpen: false, doorT: 0, hotspots: true, active: null, folded: false, foldT: 0 };
 let units = [];
 let camTween = null;
 const MODES = [
@@ -842,7 +891,7 @@ const MODES = [
 ];
 
 function bounds() {
-  const { L, W, H } = SIZES[state.size];
+  const { L, W } = SIZES[state.size], H = state.folded ? HF : SIZES[state.size].H;
   const box = new THREE.Box3(new THREE.Vector3(-L / 2, 0, -W / 2), new THREE.Vector3(L / 2, H, W / 2));
   if (state.mode === 1) box.max.y = 3 * H;
   if (state.mode === 2) box.max.z = W / 2 + 2 * (W + GAP);
@@ -892,6 +941,8 @@ function rebuild(animateIn) {
   for (let i = 0; i < n; i++) {
     const u = buildUnit(sz, i === 0);
     const target = new THREE.Vector3(0, state.mode === 1 ? i * sz.H : 0, state.mode === 2 ? i * (sz.W + GAP) : 0);
+    applyFold(u, state.foldT);
+    if (state.mode === 1) target.y = i * u.height;
     u.target = target;
     u.group.position.copy(target);
     if (animateIn && i > 0 && !reduceMotion) {
@@ -956,7 +1007,7 @@ document.getElementById('infoClose').addEventListener('click', closeInfo);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3();
 function updateHotspots() {
   const u = units[0];
-  if (!u) { for (const k in hsEls) { hsEls[k].classList.add('off'); hsEls[k].tabIndex = -1; } return; }
+  if (!u || state.foldT > 0.02) { for (const k in hsEls) { hsEls[k].classList.add('off'); hsEls[k].tabIndex = -1; } return; }
   const rect = renderer.domElement.getBoundingClientRect();
   for (const h of HOTSPOTS) {
     const el = hsEls[h.id], a = u.anchors[h.id];
@@ -980,6 +1031,7 @@ function updateSpec() {
   const vol = (s.L - 0.12) * (s.W - 0.12) * (s.H - HB - 0.1);
   document.getElementById('specVol').textContent = `≈ ${fmt(vol, vol < 10 ? 1 : 0)} m³`;
   document.getElementById('specPal').textContent = s.pallets;
+  document.getElementById('specFold').textContent = `${fmt(HF, 2)} m · ratio ${fmt(s.H / HF, 1)}:1`;
   document.getElementById('specId').textContent = s.id;
   document.getElementById('specNote').textContent = s.note;
   for (const k of ['S', 'M', 'L']) for (const p of ['size-', 'isize-']) document.getElementById(p + k).setAttribute('aria-pressed', String(k === state.size));
@@ -988,9 +1040,15 @@ let lastMode = 0;
 function updateModeUI() {
   const truck = state.mode === 3;
   if (truck) {
-    const p = truckPlan(SIZES[state.size]);
-    document.getElementById('modeChip').textContent =
-      `Semirremolque de 13,6 m · ${p.n} unidades ${state.size} (${p.nx} × ${p.nz} × ${p.ny} de alto)`;
+    const p = truckPlan(SIZES[state.size], state.folded);
+    if (state.folded) {
+      const p0 = truckPlan(SIZES[state.size], false);
+      document.getElementById('modeChip').textContent =
+        `Vuelta al hub · ${p.n} unidades ${state.size} plegadas (${p.nx} × ${p.nz} × ${p.ny} de alto), frente a ${p0.n} sin plegar`;
+    } else {
+      document.getElementById('modeChip').textContent =
+        `Semirremolque de 13,6 m · ${p.n} unidades ${state.size} (${p.nx} × ${p.nz} × ${p.ny} de alto)`;
+    }
   } else {
     document.getElementById('modeChip').textContent = MODES[state.mode].chip;
     document.getElementById('btnStackTxt').textContent = MODES[state.mode].next;
@@ -999,8 +1057,11 @@ function updateModeUI() {
   document.getElementById('btnTruck').setAttribute('aria-pressed', String(truck));
   document.getElementById('btnReplay').hidden = !truck;
   document.getElementById('btnStack').disabled = truck;
-  document.getElementById('btnDoors').disabled = truck;
-  document.getElementById('btnHotspots').disabled = truck;
+  document.getElementById('btnDoors').disabled = truck || state.folded;
+  document.getElementById('btnFoldTxt').textContent = state.folded ? 'Desplegar' : 'Plegar';
+  document.getElementById('btnFold').setAttribute('aria-pressed', String(state.folded));
+  if (!truck && state.folded && state.mode === 0) document.getElementById('modeChip').textContent = '1 unidad plegada · lista para volver al hub';
+  document.getElementById('btnHotspots').disabled = truck || state.folded;
   if (truck) closeInfo();
 }
 function setSize(k) {
@@ -1019,6 +1080,22 @@ document.getElementById('btnDoors').addEventListener('click', (e) => {
 });
 document.getElementById('btnStack').addEventListener('click', () => {
   state.mode = (state.mode + 1) % 3; updateModeUI(); rebuild(true); frame(true);
+});
+document.getElementById('btnFold').addEventListener('click', () => {
+  state.folded = !state.folded;
+  if (state.folded && state.doorsOpen) {
+    state.doorsOpen = false;
+    document.getElementById('btnDoors').setAttribute('aria-pressed', 'false');
+    document.getElementById('btnDoorsTxt').textContent = 'Abrir puertas';
+  }
+  if (state.folded) closeInfo();
+  if (state.mode === 3 || reduceMotion) {
+    state.foldT = state.folded ? 1 : 0;
+    if (reduceMotion) { state.doorT = 0; applyDoors(); }
+    for (const u of units) applyFold(u, state.foldT);
+  }
+  updateModeUI();
+  if (state.mode === 3) startLoad(); else frame(true);
 });
 document.getElementById('btnTruck').addEventListener('click', () => {
   if (state.mode === 3) {
@@ -1198,6 +1275,12 @@ renderer.setAnimationLoop(() => {
     state.doorT = goal > state.doorT ? Math.min(1, state.doorT + dt / 1.1) : Math.max(0, state.doorT - dt / 1.1);
     applyDoors();
   }
+  const fgoal = state.folded ? 1 : 0;
+  if (state.foldT !== fgoal && state.doorT === 0) {
+    state.foldT = fgoal > state.foldT ? Math.min(1, state.foldT + dt / 2.6) : Math.max(0, state.foldT - dt / 2.6);
+    for (const u of units) applyFold(u, state.foldT);
+  }
+  if (state.mode === 1) units.forEach((u, i) => { if (!u.drop) { u.target.y = i * units[0].height; u.group.position.y = u.target.y; } });
   for (const u of units) if (u.drop) {
     u.drop.t += dt;
     const k = Math.min(1, Math.max(0, u.drop.t / u.drop.dur));
