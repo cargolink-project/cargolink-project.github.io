@@ -621,9 +621,9 @@ function solarSlab(g, x0, x1, hz) {
 }
 function buildRoof(cfg) {
   const g = new THREE.Group();
-  if (cfg === 'commuter') solarSlab(g, -6.75, 3.75, 3.0);
+  if (cfg === 'commuter') solarSlab(g, -6.75, 3.52, 3.0);
   else {
-    solarSlab(g, -2.75, 3.75, 3.0);
+    solarSlab(g, -2.75, 3.52, 3.0);
     // Tensile shade canopy over the terrace
     const posts = [[-7.4, -2.8], [-7.4, 2.8], [-2.95, -2.8], [-2.95, 2.8]];
     for (const [x, z] of posts) mk(g, new THREE.CylinderGeometry(0.05, 0.05, 2.3, 10), MAT.steel, x, DECK_TOP + 1.15, z);
@@ -717,12 +717,12 @@ function addModule(id, name, sub, built, offset, anchor) {
   modules.push(m); return m;
 }
 const hullL = buildHull(1), hullR = buildHull(-1);
-addModule('hullL', 'Blade hull', 'Retired turbine blade section', hullL, new THREE.Vector3(0, -0.6, 2.4), new THREE.Vector3(2, 0.8, HULL_Z));
+addModule('hullL', 'Blade hulls ×2', 'Retired turbine blade sections', hullL, new THREE.Vector3(0, -0.6, 2.4), new THREE.Vector3(2, 0.8, HULL_Z));
 addModule('hullR', 'Blade hull', 'Retired turbine blade section', hullR, new THREE.Vector3(0, -0.6, -2.4), new THREE.Vector3(2, 0.8, -HULL_Z));
 addModule('deck', 'Deck platform', 'Common frame for all modules', buildDeck(), new THREE.Vector3(0, 0, 0), new THREE.Vector3(7.6, 1.8, 0));
 addModule('rails', 'Rails & boarding', 'Gates, ramp, life rings', buildRails(), new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(8.0, 3.0, 1.6));
 const wheel = buildWheelhouse();
-addModule('wheel', 'Wheelhouse', 'Bridge and controls', wheel, new THREE.Vector3(1.8, 2.4, 0));
+addModule('wheel', 'Wheelhouse', 'Bridge and controls', wheel, new THREE.Vector3(1.8, 2.9, 0));
 addModule('energy', 'Energy module', 'Battery packs, shore charging', buildEnergy(), new THREE.Vector3(-1.8, 1.6, 0));
 addModule('pods', 'Electric pods', 'Steerable drives, one per hull', buildPods(), new THREE.Vector3(-1.2, -0.95, 0));
 const cabinMod = addModule('cabin', 'Passenger cabin', '', new THREE.Group(), new THREE.Vector3(0, 3.1, 0));
@@ -897,14 +897,31 @@ function updateLabels() {
     const vis = place(el, _w, -9, -9) && showHs && _d.dot(_o.copy(h.n).normalize()) > 0.05;
     el.classList.toggle('off', !vis); el.tabIndex = vis ? 0 : -1;
   }
+  // Module tags: project, then push apart any that would overlap
+  const r = renderer.domElement.getBoundingClientRect(), tags = [];
   modules.forEach((m, i) => {
     const el = modEls[i]; if (!el) return;
+    if (m.id === 'hullR') { el.classList.add('off'); return; } // one tag for both hulls
     if (m === podsMod) { _w.copy(m.anchor).add(_o.set(m.offset.x * e, m.offset.y * e, 0)); _w.z = HULL_Z + 2.4 * e; }
     else _w.copy(m.anchor).add(moduleOffset(m, e, _o));
     _w.applyMatrix4(boat.matrixWorld);
-    const vis = place(el, _w, 6, -14) && e > 0.85;
-    el.classList.toggle('off', !vis);
+    _v.copy(_w).project(camera);
+    const ok = _v.z < 1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05 && e > 0.85;
+    tags.push({ el, ok, x: (_v.x + 1) / 2 * r.width + 6, y: (1 - _v.y) / 2 * r.height - 14, w: el.offsetWidth || 160, h: el.offsetHeight || 40 });
   });
+  tags.sort((a, b) => a.y - b.y);
+  const placed = [];
+  for (const t of tags) {
+    if (!t.ok) { t.el.classList.add('off'); continue; }
+    for (let guard = 0; guard < 8; guard++) {
+      const hit = placed.find(p => t.x < p.x + p.w + 6 && t.x + t.w + 6 > p.x && t.y < p.y + p.h + 4 && t.y + t.h + 4 > p.y);
+      if (!hit) break;
+      t.y = hit.y + hit.h + 6;
+    }
+    placed.push(t);
+    t.el.style.transform = `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px)`;
+    t.el.classList.remove('off');
+  }
 }
 
 /* ---------- UI ---------- */
@@ -959,6 +976,7 @@ document.getElementById('loader').hidden = true;
    Deterministic timeline: chainAt(t) sets every object for second t.
    ===================================================================== */
 const chain = { on: false, t: 0, playing: true, prevCfg: 'commuter', camT: new THREE.Vector3(), camP: new THREE.Vector3() };
+const LAND_Y = 2.2;
 const CH = new THREE.Group(); CH.position.set(2000, 0, 0); CH.visible = false; scene.add(CH);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const c01 = x => Math.min(1, Math.max(0, x));
@@ -983,20 +1001,19 @@ function landShape(pts) { const s = new THREE.Shape(); pts.forEach(([x, z], i) =
 function addLand(shape, h = 2.2) {
   const g = new THREE.ExtrudeGeometry(shape, { depth: h + 0.4, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 2.5, bevelSegments: 2, curveSegments: 24 });
   g.rotateX(-Math.PI / 2);
-  const m = mk(CH, g, CMAT.land, 0, -0.6, 0); return m;
+  const m = mk(CH, g, CMAT.land, 0, LAND_Y - 3.0, 0); return m;
 }
 addLand(landShape([[-1200, -800], [-110, -800], [-112, -220], [-118, -130], [-106, -50], [-112, 30], [-104, 100], [-114, 190], [-108, 800], [-1200, 800]]));
 const circlePts = (cx, cz, r, n = 28, wob = 0.08) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, rr = r * (1 + wob * Math.sin(a * 3 + 1) + wob * 0.6 * Math.cos(a * 5)); return [cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]; });
 addLand(landShape(circlePts(78, 188, 46)));
 addLand(landShape(circlePts(152, 186, 9, 16, 0.05)));
-const LAND_Y = 2.2;
 
 // Concrete quays, slipway and piers
-mk(CH, rb(9, 2.8, 64, 0.3), CMAT.concrete, -106.5, 1.0, -76);
-mk(CH, rb(9, 2.8, 52, 0.3), CMAT.concrete, -106.5, 1.0, 45);
+mk(CH, rb(9, 3.0, 64, 0.3), CMAT.concrete, -106.5, 1.0, -76);
+mk(CH, rb(9, 3.0, 52, 0.3), CMAT.concrete, -106.5, 1.0, 45);
 mk(CH, rb(34, 1.0, 5, 0.2), CMAT.concrete, -93, 1.6, 134);
 mk(CH, rb(26, 1.0, 5, 0.2), CMAT.concrete, 22, 1.6, 182);
-const slip = mk(CH, rb(46, 0.6, 13, 0.2), CMAT.concrete, -116, 0.6, -25); slip.rotation.z = -0.05;
+const slip = mk(CH, rb(30, 0.5, 13, 0.15), CMAT.concrete, -110.5, 1.12, -25); slip.rotation.z = -0.085;
 
 // Simple buildings
 function hall(x, z, w, h, d, mat = CMAT.wall) { return mk(CH, rb(w, h, d, 0.6), mat, x, LAND_Y + h / 2, z); }
@@ -1074,10 +1091,11 @@ mk(vessel, new THREE.BoxGeometry(54.2, 0.6, 15.2), MAT.accent, 0, 2.7, 0, false)
 mk(vessel, rb(52, 0.4, 14, 0.2), MAT.deck, 0, 3.6, 0);
 mk(vessel, rb(8, 9, 13, 0.5), MAT.white, 21, 8, 0);
 mk(vessel, new THREE.BoxGeometry(0.2, 2, 11), MAT.tint, 25.05, 10.5, 0, false);
-mk(vessel, new THREE.CylinderGeometry(0.8, 1, 12, 10), CMAT.yellow, 14, 9.6, 5.6);
-const jib = mk(vessel, new THREE.BoxGeometry(26, 0.9, 0.9), CMAT.yellow, 2, 15.4, 5.6); jib.rotation.z = 0.32;
-const SLOTS = [-4.6, 0, 4.6].map(z => V(-BLADE_LEN / 2, 4.6 + 0.45, z));
-const vPath = new THREE.CatmullRomCurve3([V(176, 0, -103), V(110, 0, -128), V(10, 0, -124), V(-60, 0, -112), V(-95, 0, -94), V(-96.5, 0, -74)], false, 'centripetal');
+mk(vessel, new THREE.CylinderGeometry(0.8, 1, 12, 10), CMAT.yellow, -23, 9.6, 6.4);
+const jibPiv = new THREE.Group(); jibPiv.position.set(-23, 15.4, 6.4); jibPiv.rotation.z = 0.32; vessel.add(jibPiv);
+mk(jibPiv, new THREE.BoxGeometry(26, 0.9, 0.9), CMAT.yellow, 13, 0, 0);
+const SLOTS = [-4.4, 0, 4.4].map(z => V(-BLADE_LEN / 2 - 2.4, 4.6 + 0.45, z));
+const vPath = new THREE.CatmullRomCurve3([V(176, 0, -103), V(110, 0, -128), V(10, 0, -124), V(-60, 0, -112), V(-91, 0, -96), V(-93.2, 0, -74)], false, 'centripetal');
 function placeAlong(obj, curve, u, yOff = 0) {
   const p = curve.getPointAt(c01(u)), tn = curve.getTangentAt(Math.min(0.999, Math.max(0.001, c01(u))));
   obj.position.set(p.x, yOff, p.z); obj.rotation.set(0, Math.atan2(-tn.z, tn.x), 0);
@@ -1187,7 +1205,7 @@ function chainAt(t) {
     if (t >= 31.9) flyBlades[i].visible = false;
     const hs = hullSecs[i], tp = tips[i];
     hs.visible = t >= 31.9 && t < 38.6; tp.visible = t >= 31.9;
-    const base = YARD(i).clone().add(V(HULL_L / 2, -0.35, 0));
+    const base = V(YARD(i).x + HULL_L / 2, LAND_Y + 0.3 + 0.9, YARD(i).z);
     const gap = 1.5 * EE(sg(t, 31.9, 32.8));
     poseMesh(tp, YARD(i).clone().add(V(HULL_L + gap, 0, 0)), ID_Q);
     // hull sections fly to the exploded hull positions above the slipway
@@ -1303,6 +1321,7 @@ function enterChain() {
   CH.add(boat); CH.visible = true; water.visible = false; wakes.forEach(w => w.visible = false);
   camera.far = 3000; camera.updateProjectionMatrix();
   controls.minDistance = 5; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI / 2 - 0.08;
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.35; sun.shadow.mapSize.set(4096, 4096); sun.shadow.map?.dispose(); sun.shadow.map = null;
   document.getElementById('app').classList.add('chain');
   chBar.hidden = false;
   const c = chainCamera(0, chainAt(0)); camera.position.copy(c.pos); controls.target.copy(c.target);
@@ -1314,7 +1333,8 @@ function exitChain() {
   for (const m of modules) { m.group.visible = true; m.group.scale.setScalar(1); }
   state.expT = 0; applyExplode();
   CH.visible = false; water.visible = true; wakes.forEach(w => w.visible = true);
-  camera.far = 400; camera.clearViewOffset(); camera.updateProjectionMatrix();
+  camera.near = 0.1; camera.far = 400; camera.clearViewOffset(); camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null;
   controls.minDistance = 8; controls.maxDistance = 90;
   document.getElementById('app').classList.remove('chain');
   chBar.hidden = true; chCard.hidden = true; pinEls.forEach(el => el.classList.add('off'));
@@ -1338,6 +1358,7 @@ function chainFrame(dt) {
   } else controls.update();
   const cd = camera.position.distanceTo(controls.target);
   scene.fog.near = cd * 0.9; scene.fog.far = cd * 2.8;
+  camera.near = Math.max(0.5, cd * 0.05); camera.far = Math.max(1200, cd * 9); camera.updateProjectionMatrix();
   // Shadows follow the view
   sun.target.position.copy(controls.target); sun.position.copy(controls.target).addScaledVector(SUN_DIR, 220);
   const e = Math.min(160, Math.max(40, cd * 0.55));
