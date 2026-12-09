@@ -87,6 +87,31 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #loader{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 #loader .card{padding:14px 18px;font-size:14px;max-width:min(420px,calc(100% - 32px));line-height:1.45}
 
+/* Supply chain walkthrough */
+.chainbar{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;width:min(1000px,calc(100% - 32px));padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.ch-steps{display:flex;gap:4px}
+.chs{appearance:none;border:0;background:rgba(19,33,43,.06);border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:6px;font:600 11.5px/1.15 var(--font-body);color:var(--muted);cursor:pointer;flex:1 1 0;min-width:0;text-align:left}
+.chs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chs b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fff;font:700 10.5px/1 var(--font-display);flex:none}
+.chs:hover{background:rgba(19,33,43,.1)}
+.chs.done{color:var(--accent-ink)} .chs.done b{background:var(--accent-soft)}
+.chs.on{background:var(--dark);color:#fff} .chs.on b{background:var(--accent);color:#fff}
+.ch-main{display:flex;gap:14px;align-items:center}
+.ch-num{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font:700 20px/1 var(--font-display)}
+.ch-txt{flex:1;min-width:0}
+.ch-txt h2{margin:0 0 3px;font:600 18px/1.2 var(--font-display)}
+.ch-txt p{margin:0;font-size:13.5px;line-height:1.45;color:#2B3A45}
+.ch-ctrl{display:flex;gap:4px;flex:none}
+.ch-prog{height:4px;background:rgba(19,33,43,.08);border-radius:2px;overflow:hidden}
+.ch-prog i{display:block;height:100%;width:0;background:var(--accent)}
+.chcard{position:absolute;top:16px;right:max(16px,env(safe-area-inset-right,0px));width:min(360px,calc(100% - 32px));padding:12px 15px;border-left:4px solid var(--accent)}
+.chcard .k{font:600 15px/1.25 var(--font-display)}
+.chcard .v{font-size:13px;line-height:1.45;color:#2B3A45;white-space:pre-line;margin-top:4px}
+.cpin{position:absolute;left:0;top:0;font:600 12px/1 var(--font-body);color:#fff;background:var(--dark);padding:7px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18);transition:opacity .2s}
+#app:not(.chain) .cpin{display:none}
+#app.chain .hud-top .spec, #app.chain .hud-bottom, #app.chain .hs, #app.chain .mod, #app.chain #info{display:none!important}
+@media (max-width:820px){ .chs span{display:none} .chs{justify-content:center;flex:1} .ch-main{flex-wrap:wrap} .ch-ctrl{width:100%;justify-content:space-between} .chcard{top:auto;bottom:250px} }
+
 @media (max-width:720px){
   .hud-top{flex-direction:column;align-items:stretch}
   .brand{max-width:none;padding:10px 12px}
@@ -135,7 +160,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <div class="hud-bottom">
       <span class="chip" id="chip">Assembled</span>
       <div class="card toolbar" role="toolbar" aria-label="Model actions">
-        <button class="btn primary" id="btnExplode" aria-pressed="false">
+        <button class="btn primary" id="btnChain">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+          <span>Supply chain</span>
+        </button>
+        <button class="btn" id="btnExplode" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span id="btnExplodeTxt">Separate modules</span>
         </button>
@@ -166,6 +195,22 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <h2 id="infoTitle"></h2>
     <p id="infoText"></p>
   </div>
+
+  <div class="card chainbar" id="chainBar" hidden>
+    <div class="ch-steps" id="chSteps"></div>
+    <div class="ch-main">
+      <div class="ch-num" id="chNum">1</div>
+      <div class="ch-txt"><h2 id="chTitle"></h2><p id="chText"></p></div>
+      <div class="ch-ctrl">
+        <button class="btn" id="chPrev" aria-label="Previous stage">‹ Prev</button>
+        <button class="btn primary" id="chPlay"><span id="chPlayTxt">Pause</span></button>
+        <button class="btn" id="chNext" aria-label="Next stage">Next ›</button>
+        <button class="btn" id="chExit">Exit</button>
+      </div>
+    </div>
+    <div class="ch-prog"><i id="chProg"></i></div>
+  </div>
+  <div class="card chcard" id="chCard" hidden><div class="k" id="chCardK"></div><div class="v" id="chCardV"></div></div>
 
   <div id="loader"><div class="card" id="loaderMsg">Loading 3D model…</div></div>
 </div>
@@ -381,23 +426,23 @@ function bootStripeGeometry(y0 = 0.04, y1 = 0.2, NS = 80) {
 }
 function buildHull(side) {
   const g = new THREE.Group();
-  g.position.z = side * HULL_Z;
-  mk(g, bladeHullGeometry(), MAT.blade);
-  const st = mk(g, bootStripeGeometry(), new THREE.MeshStandardMaterial({ color: 0x1F6F78, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, 0, false);
+  const inner = new THREE.Group(); inner.position.z = side * HULL_Z; g.add(inner); // side offset kept apart from the explode offset
+  mk(inner, bladeHullGeometry(), MAT.blade);
+  const st = mk(inner, bootStripeGeometry(), new THREE.MeshStandardMaterial({ color: 0x1F6F78, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, 0, false);
   // Root flange: the original bolt circle of the blade, kept on the stern face
   const k0 = keelY(0), h = topY(0) - k0, w = hullW(0);
   const N = 28;
   for (let i = 0; i < N; i++) {
     const a = i / N * Math.PI * 2;
     const y = k0 + h / 2 + Math.cos(a) * h * 0.4, z = Math.sin(a) * w * 0.4;
-    const b = mk(g, new THREE.CylinderGeometry(0.035, 0.035, 0.08, 10), MAT.bolt, -HULL_L / 2 - 0.02, y, z, false);
+    const b = mk(inner, new THREE.CylinderGeometry(0.035, 0.035, 0.08, 10), MAT.bolt, -HULL_L / 2 - 0.02, y, z, false);
     b.rotation.z = Math.PI / 2;
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 8, 64), MAT.dark);
   ring.scale.set(1, h * 0.46, w * 0.46); ring.rotation.y = Math.PI / 2; ring.scale.set(w * 0.46, h * 0.46, 1);
-  ring.position.set(-HULL_L / 2 - 0.01, k0 + h / 2, 0); g.add(ring);
+  ring.position.set(-HULL_L / 2 - 0.01, k0 + h / 2, 0); inner.add(ring);
   // Mounting saddles on top of the hull (they bolt into the deck)
-  for (const x of [-6.8, -2.3, 2.2, 5.6]) mk(g, rb(0.5, 0.12, 1.0, 0.03), MAT.dark, x, topY((x + HULL_L / 2) / HULL_L) + 0.0, 0);
+  for (const x of [-6.8, -2.3, 2.2, 5.6]) mk(inner, rb(0.5, 0.12, 1.0, 0.03), MAT.dark, x, topY((x + HULL_L / 2) / HULL_L) + 0.0, 0);
   return g;
 }
 
@@ -811,7 +856,7 @@ const HOTSPOTS = [
     text: 'One pod under each hull. The pods rotate to steer, so there is no rudder and the boat can turn on the spot at busy piers. They unbolt as a module for servicing.',
     p: new THREE.Vector3(-8.45, 2.85, 2.45), n: new THREE.Vector3(-0.3, 1, 0.4) },
   { id: 'service', label: 'Boat as a service', eyebrow: 'Business model', title: 'Rented, not sold',
-    text: 'Operators rent BladeCat instead of buying it: on a monthly plan for commuter lines, or by the day for tours and events. The fleet owner keeps the boats, handles maintenance and module swaps, and takes them back at end of life, so materials stay in the loop.',
+    text: 'Coastal municipalities rent BladeCat through a public service contract instead of buying it, to link towns and islands for commuters and tourists. The fleet owner keeps the boats, runs maintenance and module swaps from shore repair hubs, and takes them back at end of life.',
     p: new THREE.Vector3(8.3, 3.1, 0), n: new THREE.Vector3(1, 0.35, 0) },
 ];
 const hsEls = {};
@@ -908,10 +953,415 @@ resetView(false);
 window.__ready = true;
 document.getElementById('loader').hidden = true;
 
+
+/* =====================================================================
+   SUPPLY CHAIN: animated walkthrough from offshore turbines to third life.
+   Deterministic timeline: chainAt(t) sets every object for second t.
+   ===================================================================== */
+const chain = { on: false, t: 0, playing: true, prevCfg: 'commuter', camT: new THREE.Vector3(), camP: new THREE.Vector3() };
+const CH = new THREE.Group(); CH.position.set(2000, 0, 0); CH.visible = false; scene.add(CH);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const c01 = x => Math.min(1, Math.max(0, x));
+const sg = (t, a, b) => c01((t - a) / (b - a));
+const EE = x => ease(c01(x));
+const lerpN = (a, b, k) => a + (b - a) * k;
+const cm = (c, r = 0.92) => std({ color: c, roughness: r });
+const CMAT = {
+  land: cm(0xDCE7D2), beach: cm(0xEDE5CE), concrete: cm(0xC8CDD1, 0.85), roofG: cm(0xC4CBD1),
+  wall: cm(0xEDF0F2, 0.7), red: cm(0xC86B4E), slate: cm(0x5D6D7A), wood: cm(0xB58A5E, 0.8),
+  yellow: cm(0xF2C230, 0.6), navy: std({ color: 0x24313B, roughness: 0.55, metalness: 0.2 }),
+  tree: cm(0x8DBF7A), trunk: cm(0x8A7360),
+  glow: new THREE.MeshBasicMaterial({ color: 0x5FE0C8, toneMapped: false }),
+  data: new THREE.MeshBasicMaterial({ color: 0xF4FFF9, toneMapped: false, transparent: true, depthWrite: false }),
+  sea: phys({ color: 0x3A8C9E, roughness: 0.14, metalness: 0.0, envMapIntensity: 1.0 }),
+};
+// Sea and land
+{
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2600, 1800), CMAT.sea); sea.rotation.x = -Math.PI / 2; sea.receiveShadow = true; CH.add(sea);
+}
+function landShape(pts) { const s = new THREE.Shape(); pts.forEach(([x, z], i) => i ? s.lineTo(x, -z) : s.moveTo(x, -z)); s.closePath(); return s; }
+function addLand(shape, h = 2.2) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: h + 0.4, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 2.5, bevelSegments: 2, curveSegments: 24 });
+  g.rotateX(-Math.PI / 2);
+  const m = mk(CH, g, CMAT.land, 0, -0.6, 0); return m;
+}
+addLand(landShape([[-1200, -800], [-110, -800], [-112, -220], [-118, -130], [-106, -50], [-112, 30], [-104, 100], [-114, 190], [-108, 800], [-1200, 800]]));
+const circlePts = (cx, cz, r, n = 28, wob = 0.08) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, rr = r * (1 + wob * Math.sin(a * 3 + 1) + wob * 0.6 * Math.cos(a * 5)); return [cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]; });
+addLand(landShape(circlePts(78, 188, 46)));
+addLand(landShape(circlePts(152, 186, 9, 16, 0.05)));
+const LAND_Y = 2.2;
+
+// Concrete quays, slipway and piers
+mk(CH, rb(9, 2.8, 64, 0.3), CMAT.concrete, -106.5, 1.0, -76);
+mk(CH, rb(9, 2.8, 52, 0.3), CMAT.concrete, -106.5, 1.0, 45);
+mk(CH, rb(34, 1.0, 5, 0.2), CMAT.concrete, -93, 1.6, 134);
+mk(CH, rb(26, 1.0, 5, 0.2), CMAT.concrete, 22, 1.6, 182);
+const slip = mk(CH, rb(46, 0.6, 13, 0.2), CMAT.concrete, -116, 0.6, -25); slip.rotation.z = -0.05;
+
+// Simple buildings
+function hall(x, z, w, h, d, mat = CMAT.wall) { return mk(CH, rb(w, h, d, 0.6), mat, x, LAND_Y + h / 2, z); }
+function gable(x, z, w, d, h, mat) {
+  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2);
+  return mk(CH, g, mat, x, 0, z);
+}
+function sign(text, x, y, z, w, rotY = 0, color = '#1F6F78') {
+  const m = new THREE.MeshBasicMaterial({ map: textTexture(text, { color, w: 2048, h: 180, font: '700 120px "Space Grotesk", "Segoe UI", Arial, sans-serif' }), transparent: true, toneMapped: false });
+  const p = mk(CH, new THREE.PlaneGeometry(w, w * 180 / 2048), m, x, y, z, false); p.rotation.y = rotY; return p;
+}
+// Remanufacturing plant
+hall(-178, -80, 46, 16, 36);
+for (let i = 0; i < 5; i++) {
+  const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(9, 0), new THREE.Vector2(0, 4)]);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 36, bevelEnabled: false }); g.translate(0, 0, -18);
+  mk(CH, g, CMAT.roofG, -200 + i * 9, LAND_Y + 16, -80);
+}
+mk(CH, new THREE.BoxGeometry(0.3, 10, 14), CMAT.slate, -154.8, LAND_Y + 5, -80, false);
+sign('BLADE REMANUFACTURING', -178, LAND_Y + 13, -61.9, 34);
+mk(CH, rb(42, 0.3, 40, 0.1), CMAT.concrete, -132, LAND_Y + 0.15, -86, false);
+// Shore repair hub
+hall(-160, 45, 34, 13, 26);
+mk(CH, rb(34.2, 1.6, 26.2, 0.3), MAT.accent, -160, LAND_Y + 12.4, 45);
+mk(CH, new THREE.BoxGeometry(0.3, 9, 16), CMAT.slate, -142.9, LAND_Y + 4.5, 45, false);
+sign('SHORE REPAIR HUB', -160, LAND_Y + 9, 58.1, 24);
+const antenna = mk(CH, new THREE.CylinderGeometry(0.25, 0.3, 9, 8), MAT.steel, -150, LAND_Y + 17.5, 38);
+mk(CH, new THREE.SphereGeometry(0.9, 14, 10), CMAT.glow, -150, LAND_Y + 22.3, 38, false);
+const HUB_ANT = V(-150, LAND_Y + 22.3, 38);
+// Quayside crane at the repair hub
+const CRANE = { x: -97.5, z: 46, top: 30 };
+mk(CH, new THREE.CylinderGeometry(0.9, 1.1, CRANE.top, 12), CMAT.yellow, -109, LAND_Y + CRANE.top / 2, CRANE.z);
+mk(CH, new THREE.BoxGeometry(17, 1.4, 1.4), CMAT.yellow, -101.5, LAND_Y + CRANE.top, CRANE.z);
+mk(CH, new THREE.BoxGeometry(4, 2.4, 2.4), CMAT.slate, -111, LAND_Y + CRANE.top, CRANE.z);
+const cable = mk(CH, new THREE.CylinderGeometry(0.08, 0.08, 1, 6), CMAT.slate, CRANE.x, 0, CRANE.z, false);
+const hook = mk(CH, rb(1.4, 0.8, 1.4, 0.2), CMAT.yellow, CRANE.x, 0, CRANE.z, false);
+// Town and island houses
+function house(x, z, s = 1, roof = CMAT.red) { hall(x, z, 7 * s, 5 * s, 6 * s); gable(x, z, 7.6 * s, 6.6 * s, 3 * s, roof).position.y = LAND_Y + 5 * s; }
+[[-140, 118], [-128, 150], [-150, 160], [-162, 128], [-136, 178], [-170, 100], [-126, 108]].forEach(([x, z], i) => house(x, z, 1 + (i % 3) * 0.15, i % 2 ? CMAT.red : CMAT.slate));
+[[72, 168], [88, 176], [66, 196], [96, 198], [80, 212], [104, 182]].forEach(([x, z], i) => house(x, z, 0.9 + (i % 2) * 0.2, i % 2 ? CMAT.slate : CMAT.red));
+// Trees
+const trunkG = new THREE.CylinderGeometry(0.35, 0.45, 2.4, 8), crownG = new THREE.IcosahedronGeometry(2.6, 0);
+[[-130, 60], [-140, 10], [-190, 20], [-125, -140], [-200, -150], [-180, 170], [55, 180], [92, 160], [110, 200], [60, 210], [-205, 90], [-120, 200]].forEach(([x, z]) => {
+  mk(CH, trunkG, CMAT.trunk, x, LAND_Y + 1.2, z); mk(CH, crownG, CMAT.tree, x, LAND_Y + 4.2, z);
+});
+
+// Wind turbines (blade = the same blade-section shape used for the hulls, longer)
+const BLADE_SCALE = 1.75, BLADE_LEN = HULL_L * BLADE_SCALE;
+const bladeGeo = bladeHullGeometry(); bladeGeo.scale(BLADE_SCALE, 1, 1); bladeGeo.translate(BLADE_LEN / 2, -0.4, 0);
+const tipGeo = bladeGeo.clone(); tipGeo.scale(0.43, 0.62, 0.5);
+const turbines = [];
+function turbine(x, z, phase) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); CH.add(g);
+  mk(g, new THREE.CylinderGeometry(3.2, 3.4, 12, 18), CMAT.yellow, 0, 2, 0);
+  mk(g, new THREE.CylinderGeometry(4.6, 4.6, 0.6, 18), CMAT.concrete, 0, 8.2, 0);
+  mk(g, new THREE.CylinderGeometry(1.6, 2.6, 62, 20), MAT.white, 0, 39, 0);
+  mk(g, rb(11, 4.2, 4.2, 0.6), MAT.white, 1.5, 71, 0);
+  mk(g, new THREE.SphereGeometry(2.1, 16, 12), MAT.white, -4.4, 71, 0);
+  const rotor = new THREE.Group(); rotor.position.set(-4.8, 71, 0); g.add(rotor);
+  const blades = [];
+  for (let i = 0; i < 3; i++) {
+    const holder = new THREE.Group(); holder.rotation.x = i * Math.PI * 2 / 3; rotor.add(holder);
+    const b = mk(holder, bladeGeo, MAT.blade, 0, 0, 0); b.rotation.z = Math.PI / 2; b.position.y = 1.6; blades.push(b);
+  }
+  const t = { g, rotor, blades, phase }; turbines.push(t); return t;
+}
+const T0 = turbine(190, -90, 0);
+[[262, -142], [262, -40], [334, -92], [190, -192], [334, -192], [262, -244]].forEach(([x, z], i) => turbine(x, z, i * 1.3 + 0.7));
+
+// Dismantling vessel
+const vessel = new THREE.Group(); CH.add(vessel);
+mk(vessel, rb(54, 6, 15, 1.2), CMAT.navy, 0, 0.6, 0);
+mk(vessel, new THREE.BoxGeometry(54.2, 0.6, 15.2), MAT.accent, 0, 2.7, 0, false);
+mk(vessel, rb(52, 0.4, 14, 0.2), MAT.deck, 0, 3.6, 0);
+mk(vessel, rb(8, 9, 13, 0.5), MAT.white, 21, 8, 0);
+mk(vessel, new THREE.BoxGeometry(0.2, 2, 11), MAT.tint, 25.05, 10.5, 0, false);
+mk(vessel, new THREE.CylinderGeometry(0.8, 1, 12, 10), CMAT.yellow, 14, 9.6, 5.6);
+const jib = mk(vessel, new THREE.BoxGeometry(26, 0.9, 0.9), CMAT.yellow, 2, 15.4, 5.6); jib.rotation.z = 0.32;
+const SLOTS = [-4.6, 0, 4.6].map(z => V(-BLADE_LEN / 2, 4.6 + 0.45, z));
+const vPath = new THREE.CatmullRomCurve3([V(176, 0, -103), V(110, 0, -128), V(10, 0, -124), V(-60, 0, -112), V(-95, 0, -94), V(-96.5, 0, -74)], false, 'centripetal');
+function placeAlong(obj, curve, u, yOff = 0) {
+  const p = curve.getPointAt(c01(u)), tn = curve.getTangentAt(Math.min(0.999, Math.max(0.001, c01(u))));
+  obj.position.set(p.x, yOff, p.z); obj.rotation.set(0, Math.atan2(-tn.z, tn.x), 0);
+}
+// Flying blades (detached from the rotor) and the hull sections cut from them
+const flyBlades = [0, 1, 2].map(() => { const m = mk(CH, bladeGeo, MAT.blade, 0, 0, 0); m.visible = false; return m; });
+const hullSecs = [0, 1].map(() => { const m = mk(CH, bladeHullGeometry(), MAT.blade, 0, 0, 0); m.visible = false; return m; });
+const tips = [0, 1].map(() => { const m = mk(CH, tipGeo, MAT.blade, 0, 0, 0); m.visible = false; return m; });
+const YARD = i => V(-152, LAND_Y + 1.3, -101 + i * 8.5);
+// Testing gantry
+const gantry = new THREE.Group(); CH.add(gantry);
+for (const z of [-106, -80]) mk(gantry, rb(0.7, 8, 0.7, 0.1), MAT.dark, 0, LAND_Y + 4, z);
+mk(gantry, rb(0.9, 0.9, 27, 0.1), MAT.dark, 0, LAND_Y + 8, -93);
+const scanBar = mk(gantry, new THREE.BoxGeometry(0.4, 0.25, 24), CMAT.glow, 0, LAND_Y + 7.4, -93, false);
+const cutFlash = mk(CH, new THREE.BoxGeometry(0.25, 4, 4), CMAT.glow, 0, 0, 0, false); cutFlash.visible = false;
+// Assembly cradle on the slipway
+const SLIP = V(-128, LAND_Y + 1.9, -25), LAUNCH = V(-84, 0, -25);
+const cradle = new THREE.Group(); CH.add(cradle);
+for (const x of [-6, 0, 6]) for (const s of [-1, 1]) mk(cradle, rb(1.2, 2.4, 1.6, 0.1), MAT.dark, SLIP.x + x, LAND_Y + 1.1, SLIP.z + s * HULL_Z);
+// Third life: footbridge on the island
+const bridge = new THREE.Group(); CH.add(bridge);
+const BRIDGE = V(130.5, LAND_Y + 1.2, 186);
+mk(bridge, rb(20.5, 0.18, 4.2, 0.05), CMAT.wood, BRIDGE.x, BRIDGE.y + 1.9, BRIDGE.z);
+for (const s of [-1, 1]) {
+  mk(bridge, new THREE.BoxGeometry(20.5, 0.08, 0.08), MAT.steel, BRIDGE.x, BRIDGE.y + 3.0, BRIDGE.z + s * 2.0, false);
+  for (let i = 0; i <= 8; i++) mk(bridge, new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), MAT.steel, BRIDGE.x - 10 + i * 2.5, BRIDGE.y + 2.5, BRIDGE.z + s * 2.0, false);
+}
+for (const x of [-10.3, 10.3]) mk(CH, rb(1.6, 2.4, 4.6, 0.2), CMAT.concrete, BRIDGE.x + x, LAND_Y + 0.6, BRIDGE.z);
+const BRIDGE_HULL = s => V(BRIDGE.x, BRIDGE.y, BRIDGE.z + s * 1.05);
+// Ferry routes
+const routeOut = new THREE.CatmullRomCurve3([V(-84, 0, -25), V(-82, 0, 30), V(-84, 0, 92), V(-72, 0, 131), V(-40, 0, 150), V(-6, 0, 172), V(6, 0, 182)], false, 'centripetal');
+const routeBack = new THREE.CatmullRomCurve3([V(6, 0, 178), V(-30, 0, 160), V(-70, 0, 126), V(-88, 0, 96), V(-97.5, 0, 66), V(-97.5, 0, 44.5)], false, 'centripetal');
+// Sensor lights on the boat and data pulses to the hub
+const sensors = new THREE.Group(); boat.add(sensors); sensors.visible = false;
+for (const [x, y, z] of [[-8, -1.2, HULL_Z], [-8, -1.2, -HULL_Z], [-8.45, 2.9, 2.45], [-8.45, 2.9, -2.45], [2, 1.2, HULL_Z + 0.7], [2, 1.2, -HULL_Z - 0.7], [0, 4.6, 0], [4.8, 4.8, 0]])
+  mk(sensors, new THREE.SphereGeometry(0.4, 10, 8), CMAT.glow, x, y, z, false);
+const pulses = Array.from({ length: 9 }, () => { const m = mk(CH, new THREE.SphereGeometry(3.0, 14, 10), CMAT.data, 0, 0, 0, false); m.visible = false; return m; });
+
+/* ---------- Timeline ---------- */
+const STAGES = [
+  { a: 0, title: 'Offshore wind farm', text: 'Offshore turbines reach the end of their service life after roughly 20–25 years. Their blades are glass-fibre composite: built to last, but hard to recycle.' },
+  { a: 9, title: 'Decommissioning', text: 'A dismantling vessel removes the blades one by one and lifts them onto its deck, instead of sending them to landfill.' },
+  { a: 18, title: 'Transport to shore', text: 'Logistics partners ship the blades to a coastal remanufacturing plant, close to where the boats will operate.' },
+  { a: 27, title: 'Cutting and testing', text: 'Each blade is cut into a hull section. Material testing checks the composite before reuse; the offcuts go to other products.' },
+  { a: 36, title: 'Boat assembly', text: 'Two blade hulls are joined by a common deck, then the cabin, wheelhouse, solar roof, batteries and pod drives bolt on. The boat is launched.' },
+  { a: 45, title: 'Boat as a service', text: 'A coastal municipality rents the boat through a public service contract to link towns and islands for commuters and tourists, with no upfront investment.' },
+  { a: 54, title: 'Predictive maintenance', text: 'Sensors in each module send data on wear and corrosion, so maintenance is planned before anything fails.' },
+  { a: 63, title: 'Shore repair hub', text: 'At the hub, worn modules are repaired or swapped in hours, and the cabin can change with the season.' },
+  { a: 72, title: 'End of life, third life', text: 'The boat is taken back. Modules are refurbished for new boats, and the blade hulls get a third life, here as a footbridge.' },
+];
+const T_END = 81;
+const CARDS_CH = [
+  { a: 33.2, b: 36, k: 'Material test', v: 'Ultrasound scan of both hull sections: no delamination found ✓' },
+  { a: 46.5, b: 54, k: 'Service contract (example)', v: 'Island council · boat, maintenance and module swaps included · monthly fee' },
+  { a: 55.5, b: 63, k: 'Fleet monitor (example)', v: 'BladeCat 01 · pod drive 2: bearing wear 82 %\n→ service booked at the shore repair hub' },
+  { a: 66, b: 72, k: 'Shore repair hub', v: 'Pod drive 2 serviced · commuter cabin swapped for the tourist salon' },
+  { a: 76, b: 81.5, k: 'Take-back', v: 'Modules refurbished for new boats · blade hulls reused as a footbridge' },
+];
+const PLACES = [
+  { text: 'Offshore wind farm', p: V(262, 92, -92) },
+  { text: 'Remanufacturing plant', p: V(-178, 26, -80) },
+  { text: 'Shore repair hub', p: V(-160, 20, 45) },
+  { text: 'Town', p: V(-145, 14, 140) },
+  { text: 'Island', p: V(80, 14, 190) },
+];
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _qq = new THREE.Quaternion(), _s = new THREE.Vector3();
+function bladeStart(i) { // where blade i sits on the rotor of T0, in CH coordinates
+  T0.g.updateMatrixWorld(true);
+  T0.blades[i].matrixWorld.decompose(_p, _qq, _s);
+  return { p: CH.worldToLocal(_p.clone()), q: _qq.clone() };
+}
+function slotPose(i) { vessel.updateMatrixWorld(true); return { p: vessel.localToWorld(SLOTS[i].clone()).sub(CH.position), q: vessel.quaternion.clone() }; }
+function arc(p0, p1, k, h) { const m = p0.clone().add(p1).multiplyScalar(0.5); m.y += h; const a = 1 - k; return p0.clone().multiplyScalar(a * a).add(m.multiplyScalar(2 * a * k)).add(p1.clone().multiplyScalar(k * k)); }
+function poseMesh(m, p, q) { m.position.copy(p); m.quaternion.copy(q); }
+const ID_Q = new THREE.Quaternion();
+const yawQ = y => new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), y);
+const cabinLift = { y: 0 };
+
+function chainAt(t) {
+  const W = (x) => x.clone().add(CH.position);
+  // Turbines: all spin; T0 slows to a stop before its blades are removed
+  for (const tb of turbines) tb.rotor.rotation.x = tb === T0 ? (t < 9 ? 0.9 * t : t < 11 ? 0.9 * 9 + 0.9 * (t - 9) - 0.225 * (t - 9) ** 2 : 0.9 * 9 + 0.9) : 0.9 * t + tb.phase;
+  // Vessel
+  const vu = t < 18 ? 0 : EE(sg(t, 18.5, 26.5));
+  placeAlong(vessel, vPath, vu, 0.15 * Math.sin(t * 0.8));
+  vessel.visible = true;
+  // Blades: on the rotor → lifted to the deck → unloaded to the yard → cut
+  for (let i = 0; i < 3; i++) {
+    const d0 = 11.4 + i * 2.1, k = sg(t, d0, d0 + 1.9);
+    T0.blades[i].visible = k <= 0;
+    const fb = flyBlades[i]; fb.visible = k > 0;
+    if (k <= 0) continue;
+    const st = bladeStart(i), sl = slotPose(i);
+    let p, q;
+    if (k < 1) { const e = EE(k); p = arc(st.p, sl.p, e, 14); q = st.q.clone().slerp(sl.q, e); }
+    else { p = sl.p; q = sl.q; }
+    const u0 = 27.4 + i * 1.0, ku = sg(t, u0, u0 + 1.4);
+    if (ku > 0) { const e = EE(ku); p = arc(sl.p, YARD(i), e, 10); q = sl.q.clone().slerp(ID_Q, e); }
+    poseMesh(fb, p, q);
+  }
+  // Cutting (blades 0 and 1) and testing
+  const cut = sg(t, 31.2, 32.6);
+  cutFlash.visible = cut > 0 && cut < 1;
+  if (cutFlash.visible) { cutFlash.position.copy(YARD(0)).add(V(HULL_L, 0.5, 4.25)); cutFlash.scale.set(1, 1, 3.2); }
+  for (let i = 0; i < 2; i++) {
+    const cutDone = cut >= 1 && t < 38.6;
+    if (t >= 31.9) flyBlades[i].visible = false;
+    const hs = hullSecs[i], tp = tips[i];
+    hs.visible = t >= 31.9 && t < 38.6; tp.visible = t >= 31.9;
+    const base = YARD(i).clone().add(V(HULL_L / 2, -0.35, 0));
+    const gap = 1.5 * EE(sg(t, 31.9, 32.8));
+    poseMesh(tp, YARD(i).clone().add(V(HULL_L + gap, 0, 0)), ID_Q);
+    // hull sections fly to the exploded hull positions above the slipway
+    const kf = sg(t, 36.3, 38.5);
+    const target = SLIP.clone().add(V(0, LIFT - 0.6, (i === 0 ? 1 : -1) * (HULL_Z + 2.4)));
+    poseMesh(hs, kf > 0 ? arc(base, target, EE(kf), 12) : base, ID_Q);
+    // third life: boat hulls fly from the hub to the island footbridge
+  }
+  gantry.visible = t >= 32.6 && t < 36.2;
+  gantry.position.x = lerpN(-153, -128, EE(sg(t, 33.0, 35.6)));
+  scanBar.visible = t >= 33.0 && t < 35.6;
+  cradle.visible = t < 45;
+
+  // Boat: hidden until assembled on the slipway
+  const boatOn = t >= 38.5;
+  boat.visible = boatOn;
+  state.expT = 0; cabinLift.y = 0;
+  let cfg = t >= 67.6 && t < 81.5 ? 'tourist' : 'commuter';
+  if (cfg !== state.cfg) setConfig(cfg);
+  let bp = SLIP.clone(), yaw = 0, moving = 0;
+  if (t < 43) { state.expT = 1 - sg(t, 39, 43); }
+  else if (t < 45) { const k = EE(sg(t, 43, 44.8)); bp = SLIP.clone().lerp(LAUNCH, k); bp.y = lerpN(SLIP.y, 0, k); }
+  else if (t < 54) { const k = EE(sg(t, 45.4, 53.6)); placeAlong(boat, routeOut, k); bp = boat.position.clone(); yaw = boat.rotation.y; moving = k > 0 && k < 1 ? 1 : 0; }
+  else if (t < 63) { const k = EE(sg(t, 54.4, 62.8)); const back = routeBack; placeAlong(boat, back, k * 0.62); bp = boat.position.clone(); yaw = boat.rotation.y; moving = 1; }
+  else if (t < 72) { const k = EE(sg(t, 63.0, 65.6)); placeAlong(boat, routeBack, 0.62 + 0.38 * k); bp = boat.position.clone(); yaw = boat.rotation.y; moving = k < 1 ? 1 : 0;
+    cabinLift.y = 7 * (EE(sg(t, 66.0, 67.4)) - EE(sg(t, 67.9, 69.4))); }
+  else { placeAlong(boat, routeBack, 1); bp = boat.position.clone(); yaw = boat.rotation.y; state.expT = EE(sg(t, 72.6, 74.6)); }
+  if (t < 45) { boat.position.copy(bp); boat.rotation.set(0, 0, 0); }
+  if (t < 43) boat.position.y = SLIP.y + LIFT * ease(state.expT);
+  else if (t >= 72) boat.position.y = LIFT * ease(state.expT) + 0.04 * Math.sin(t);
+  else if (t >= 45) boat.position.y = 0.05 * Math.sin(t * 0.9);
+  applyExplode();
+  for (const p of propellers) p.rotation.x = t * (1.5 + 20 * moving);
+  // Crane at the repair hub lifts the cabin and roof
+  cabinMod.group.position.y += cabinLift.y; roofMod.group.position.y += cabinLift.y;
+  const hookTop = LAND_Y + CRANE.top - 0.7;
+  const hookY = t >= 63 && t < 72 ? Math.max(5.2 + cabinLift.y, 5.2) + 0.4 + (t < 65.8 ? 8 * (1 - EE(sg(t, 64.8, 65.9))) : t > 69.6 ? 8 * EE(sg(t, 69.6, 70.8)) : 0) : 14;
+  hook.position.y = hookY; cable.scale.y = Math.max(0.1, hookTop - hookY); cable.position.y = (hookTop + hookY) / 2;
+  // End of life: modules go into the hub, hulls fly to the island
+  const eolK = sg(t, 74.8, 77.0);
+  for (const m of modules) {
+    if (m.id === 'hullL' || m.id === 'hullR') m.group.visible = !(t >= 75.0);
+    else { m.group.visible = eolK < 1; if (eolK > 0) { m.group.position.x -= 0; } }
+  }
+  if (t >= 74.8) {
+    // shrink non-hull modules towards the hub door
+    const s = 1 - EE(eolK);
+    for (const m of modules) if (m.id !== 'hullL' && m.id !== 'hullR') { m.group.scale.setScalar(Math.max(0.001, s)); m.group.position.y += 4 * EE(eolK); }
+  } else for (const m of modules) m.group.scale.setScalar(1);
+  boat.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) {
+    const hs = hullSecs[i];
+    if (t < 75.0) { if (t >= 38.6) hs.visible = false; continue; }
+    const s = i === 0 ? 1 : -1;
+    const start = boat.localToWorld(V(0, -0.6, s * (HULL_Z + 2.4))).sub(CH.position);
+    const k = EE(sg(t, 75.0, 79.2));
+    hs.visible = true;
+    poseMesh(hs, arc(start, BRIDGE_HULL(s), k, 30), yawQ(yaw).slerp(yawQ(0), k));
+  }
+  bridge.visible = t >= 79.0;
+  bridge.scale.set(1, t >= 79 ? EE(sg(t, 79, 80.2)) : 0.001, 1);
+
+  // Data pulses (predictive maintenance)
+  sensors.visible = t >= 54 && t < 63;
+  sensors.children.forEach((s, i) => s.scale.setScalar(0.7 + 0.5 * Math.max(0, Math.sin(t * 6 + i))));
+  const from = boat.localToWorld(V(0, 6, 0)).sub(CH.position);
+  pulses.forEach((p, i) => {
+    p.visible = t >= 54.6 && t < 62.6;
+    if (!p.visible) return;
+    const k = (t * 0.45 + i / pulses.length) % 1;
+    p.position.copy(arc(from, HUB_ANT, k, 40));
+    p.material.opacity = Math.sin(k * Math.PI);
+  });
+  return { boatPos: boat.position.clone(), yaw };
+}
+
+function chainCamera(t, info) {
+  const hub = V(-98, 6, 46);
+  let tg, off;
+  if (t < 9) { tg = V(250, 40, -125); off = V(-250 + 40 * sg(t, 0, 9), 95, 230); }
+  else if (t < 18) { tg = V(182, 36, -96); off = V(-125, 40, 145); }
+  else if (t < 27) { tg = vessel.position.clone().add(V(0, 6, 0)); off = V(-30, 70, 125); }
+  else if (t < 36) { tg = V(-132, 3, -92); off = V(48, 46, -66); }
+  else if (t < 45) { tg = V(-120, 5, -40).lerp(info.boatPos, EE(sg(t, 39, 45)) * 0.6); off = V(52, 30, 58); }
+  else if (t < 54) { tg = info.boatPos.clone().add(V(0, 3, 0)); off = V(62, 46, 78); }
+  else if (t < 63) { tg = info.boatPos.clone().lerp(hub, 0.5); off = V(-30, 230, 95); }
+  else if (t < 72) { tg = hub.clone().add(V(0, 2, -1)); off = V(46, 24, 46); }
+  else { tg = hub.clone().lerp(BRIDGE.clone(), EE(sg(t, 74.6, 79.4))); off = V(95, 78, 120); }
+  tg.add(CH.position);
+  return { target: tg, pos: tg.clone().add(off) };
+}
+
+/* ---------- Chain UI ---------- */
+const chBar = document.getElementById('chainBar'), chCard = document.getElementById('chCard');
+const CHIPS = ['Wind farm', 'Dismantling', 'To shore', 'Cut & test', 'Assembly', 'As a service', 'Monitoring', 'Repair hub', 'Third life'];
+document.getElementById('chSteps').innerHTML = STAGES.map((s, i) => `<button class="chs" id="chs${i}" title="${s.title}"><b>${i + 1}</b><span>${CHIPS[i]}</span></button>`).join('');
+STAGES.forEach((s, i) => document.getElementById('chs' + i).addEventListener('click', () => { chain.t = s.a + 0.01; setPlaying(true); }));
+const pinEls = PLACES.map(p => { const el = document.createElement('div'); el.className = 'cpin'; el.textContent = p.text; labelsLayer.appendChild(el); return el; });
+function setPlaying(v) {
+  chain.playing = v; controls.enabled = !v;
+  document.getElementById('chPlayTxt').textContent = v ? 'Pause' : (chain.t >= T_END ? 'Replay' : 'Play');
+}
+document.getElementById('chPlay').addEventListener('click', () => { if (!chain.playing && chain.t >= T_END) chain.t = 0; setPlaying(!chain.playing); });
+const stageIdx = t => { let k = 0; STAGES.forEach((s, i) => { if (t >= s.a) k = i; }); return k; };
+document.getElementById('chPrev').addEventListener('click', () => { const k = stageIdx(chain.t); chain.t = STAGES[Math.max(0, chain.t - STAGES[k].a > 1.5 ? k : k - 1)].a + 0.01; setPlaying(true); });
+document.getElementById('chNext').addEventListener('click', () => { const k = stageIdx(chain.t); chain.t = k < STAGES.length - 1 ? STAGES[k + 1].a + 0.01 : T_END; setPlaying(k < STAGES.length - 1); });
+
+function enterChain() {
+  chain.on = true; chain.t = 0; chain.prevCfg = state.cfg;
+  if (state.explode) document.getElementById('btnExplode').click();
+  if (state.cruise) document.getElementById('btnCruise').click();
+  closeInfo();
+  CH.add(boat); CH.visible = true; water.visible = false; wakes.forEach(w => w.visible = false);
+  camera.far = 3000; camera.updateProjectionMatrix();
+  controls.minDistance = 5; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI / 2 - 0.08;
+  document.getElementById('app').classList.add('chain');
+  chBar.hidden = false;
+  const c = chainCamera(0, chainAt(0)); camera.position.copy(c.pos); controls.target.copy(c.target);
+  setPlaying(true);
+}
+function exitChain() {
+  chain.on = false; setPlaying(false); controls.enabled = true;
+  scene.add(boat); boat.position.set(0, 0, 0); boat.rotation.set(0, 0, 0); boat.visible = true; sensors.visible = false;
+  for (const m of modules) { m.group.visible = true; m.group.scale.setScalar(1); }
+  state.expT = 0; applyExplode();
+  CH.visible = false; water.visible = true; wakes.forEach(w => w.visible = true);
+  camera.far = 400; camera.clearViewOffset(); camera.updateProjectionMatrix();
+  controls.minDistance = 8; controls.maxDistance = 90;
+  document.getElementById('app').classList.remove('chain');
+  chBar.hidden = true; chCard.hidden = true; pinEls.forEach(el => el.classList.add('off'));
+  if (state.cfg !== chain.prevCfg) setConfig(chain.prevCfg);
+  sun.position.set(18, 26, 14); sun.target.position.set(0, 0, 0);
+  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 80 }); sun.shadow.camera.updateProjectionMatrix();
+  resetView(false);
+}
+document.getElementById('btnChain').addEventListener('click', enterChain);
+window.__chainSeek = (t) => { chain.t = t; const i = chainAt(t), c = chainCamera(t, i); camera.position.copy(c.pos); controls.target.copy(c.target); camera.lookAt(c.target); };
+document.getElementById('chExit').addEventListener('click', exitChain);
+
+const SUN_DIR = V(18, 26, 14).normalize();
+function chainFrame(dt) {
+  if (chain.playing) { chain.t += dt; if (chain.t >= T_END) { chain.t = T_END; setPlaying(false); } }
+  const info = chainAt(chain.t);
+  const c = chainCamera(chain.t, info);
+  if (chain.playing) {
+    const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 2.2);
+    camera.position.lerp(c.pos, k); controls.target.lerp(c.target, k); camera.lookAt(controls.target);
+  } else controls.update();
+  const cd = camera.position.distanceTo(controls.target);
+  scene.fog.near = cd * 0.9; scene.fog.far = cd * 2.8;
+  // Shadows follow the view
+  sun.target.position.copy(controls.target); sun.position.copy(controls.target).addScaledVector(SUN_DIR, 220);
+  const e = Math.min(160, Math.max(40, cd * 0.55));
+  Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 10, far: 520 }); sun.shadow.camera.updateProjectionMatrix();
+  { const sz = renderer.getSize(new THREE.Vector2()); camera.setViewOffset(sz.x, sz.y, 0, sz.y * 0.11, sz.x, sz.y); }
+  renderer.render(scene, camera);
+  // UI
+  const k = stageIdx(chain.t), s = STAGES[k];
+  document.getElementById('chNum').textContent = k + 1;
+  document.getElementById('chTitle').textContent = s.title;
+  document.getElementById('chText').textContent = s.text;
+  STAGES.forEach((_, i) => document.getElementById('chs' + i).className = 'chs' + (i === k ? ' on' : i < k ? ' done' : ''));
+  document.getElementById('chProg').style.width = (chain.t / T_END * 100).toFixed(2) + '%';
+  let card = null; for (const cc of CARDS_CH) if (chain.t >= cc.a && chain.t <= cc.b) card = cc;
+  chCard.hidden = !card;
+  if (card) { document.getElementById('chCardK').textContent = card.k; document.getElementById('chCardV').textContent = card.v; }
+  PLACES.forEach((p, i) => { const vis = place(pinEls[i], p.p.clone().add(CH.position), -pinEls[i].offsetWidth / 2, -30); pinEls[i].classList.toggle('off', !vis); });
+}
+
 const clock = new THREE.Clock();
 let time = 0, lastExplode = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1); time += dt;
+  if (chain.on) { chainFrame(dt); return; }
   // separate / assemble
   const goal = state.explode ? 1 : 0;
   if (state.expT !== goal) {
