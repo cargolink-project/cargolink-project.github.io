@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- BladeCat · self-contained page: Three.js r165 (MIT licence) is embedded, no internet connection needed -->
+<!-- AeroCat · self-contained page: Three.js r165 (MIT licence) is embedded, no internet connection needed -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BladeCat 3D</title>
-<meta name="description" content="Interactive 3D concept of BladeCat, a modular electric water bus whose catamaran hulls are made from retired wind turbine blades.">
+<title>AeroCat 3D</title>
+<meta name="description" content="Interactive 3D concept of AeroCat, a modular electric water bus whose catamaran hulls are made from retired wind turbine blades.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -130,14 +130,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </head>
 <body>
 <div id="app">
-  <div id="scene" aria-label="Interactive 3D model of the BladeCat water bus"></div>
+  <div id="scene" aria-label="Interactive 3D model of the AeroCat water bus"></div>
   <div id="labels"></div>
 
   <div class="hud">
     <div class="hud-top">
       <div class="card brand">
         <div class="eyebrow">Concept · modular electric water bus</div>
-        <h1>Blade<span>Cat</span></h1>
+        <h1>Aero<span>Cat</span></h1>
         <div class="eyebrow" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px">Catamaran hulls made from retired wind turbine blades</div>
       </div>
       <div class="card spec">
@@ -579,7 +579,7 @@ function buildCommuter() {
     const mark = mk(g, new THREE.PlaneGeometry(1.5, 0.55), MAT.accent, -5.95, DECK_TOP + 0.016, z, false); mark.rotation.x = -Math.PI / 2;
   }
   // Name on the side skirt
-  const nameMat = new THREE.MeshBasicMaterial({ map: textTexture('BLADECAT'), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const nameMat = new THREE.MeshBasicMaterial({ map: textTexture('AEROCAT'), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const s of [-1, 1]) {
     const p = mk(g, new THREE.PlaneGeometry(2.6, 0.4), nameMat, 1.85, DECK_TOP + 0.33, s * (hz + 0.006), false);
     if (s < 0) p.rotation.y = Math.PI;
@@ -657,7 +657,7 @@ function buildWheelhouse() {
   for (const s of [-1, 1]) {
     const z = s * 2.26;
     quad(g, [3.85, DECK_TOP + 1.2, z], [5.55, DECK_TOP + 1.2, z], [5.25, DECK_TOP + 2.05, z], [3.85, DECK_TOP + 2.05, z], MAT.tint);
-    const nameMat = new THREE.MeshBasicMaterial({ map: textTexture('BLADECAT', { font: '700 120px "Space Grotesk", "Segoe UI", Arial, sans-serif' }), transparent: true, toneMapped: false });
+    const nameMat = new THREE.MeshBasicMaterial({ map: textTexture('AEROCAT', { font: '700 120px "Space Grotesk", "Segoe UI", Arial, sans-serif' }), transparent: true, toneMapped: false });
     const p = mk(g, new THREE.PlaneGeometry(1.9, 0.3), nameMat, 4.75, DECK_TOP + 0.55, z + s * 0.004, false);
     if (s < 0) p.rotation.y = Math.PI;
   }
@@ -856,7 +856,7 @@ const HOTSPOTS = [
     text: 'One pod under each hull. The pods rotate to steer, so there is no rudder and the boat can turn on the spot at busy piers. They unbolt as a module for servicing.',
     p: new THREE.Vector3(-8.45, 2.85, 2.45), n: new THREE.Vector3(-0.3, 1, 0.4) },
   { id: 'service', label: 'Boat as a service', eyebrow: 'Business model', title: 'Rented, not sold',
-    text: 'Coastal municipalities rent BladeCat through a public service contract instead of buying it, to link towns and islands for commuters and tourists. The fleet owner keeps the boats, runs maintenance and module swaps from shore repair hubs, and takes them back at end of life.',
+    text: 'Coastal municipalities rent AeroCat through a public service contract instead of buying it, to link towns and islands for commuters and tourists. The fleet owner keeps the boats, runs maintenance and module swaps from shore repair hubs, and takes them back at end of life.',
     p: new THREE.Vector3(8.3, 3.1, 0), n: new THREE.Vector3(1, 0.35, 0) },
 ];
 const hsEls = {};
@@ -1150,7 +1150,7 @@ const T_END = 81;
 const CARDS_CH = [
   { a: 33.2, b: 36, k: 'Material test', v: 'Ultrasound scan of both hull sections: no delamination found ✓' },
   { a: 46.5, b: 54, k: 'Service contract (example)', v: 'Island council · boat, maintenance and module swaps included · monthly fee' },
-  { a: 55.5, b: 63, k: 'Fleet monitor (example)', v: 'BladeCat 01 · pod drive 2: bearing wear 82 %\n→ service booked at the shore repair hub' },
+  { a: 55.5, b: 63, k: 'Fleet monitor (example)', v: 'AeroCat 01 · pod drive 2: bearing wear 82 %\n→ service booked at the shore repair hub' },
   { a: 66, b: 72, k: 'Shore repair hub', v: 'Pod drive 2 serviced · commuter cabin swapped for the tourist salon' },
   { a: 76, b: 81.5, k: 'Take-back', v: 'Modules refurbished for new boats · blade hulls reused as a footbridge' },
 ];
